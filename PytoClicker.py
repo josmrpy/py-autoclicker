@@ -14,7 +14,7 @@ from pynput.keyboard import Listener, KeyCode, Key
 
 DEFAULT_CONFIG = {
     'about': {
-        'version': '1.2.'
+        'version': '1.2.2'
     },
     'clicker': {
         'key': 'e',
@@ -122,7 +122,7 @@ root = tk.Tk()
 
 root.title(f"Jasiel's PytoClicker v{VERSION}")
 root.resizable(True, False)
-root.attributes('-alpha', 0.9)
+root.attributes('-alpha', 0.8)
 root.attributes("-topmost", True)
 
 def update_label():
@@ -136,7 +136,7 @@ def toggle_titlebar():
     if anchor_enabled.get():
         if is_maximized:
             root.state('normal')
-            geometry = f'{root.winfo_screenwidth()}x{status_label.winfo_reqheight()}+0+0'
+            geometry = f'{root.winfo_screenwidth()}x{root.winfo_reqheight()}+0+0'
         else:
             geometry = root.geometry()
 
@@ -144,6 +144,8 @@ def toggle_titlebar():
         root.geometry(geometry)
     else:
         root.overrideredirect(False)
+        if root.winfo_width() > root.winfo_screenwidth() / 1.1:
+            root.geometry('')
 
     # Avisa cuando se activa el clicker o no
 status_text = tk.StringVar(value='DESACTIVADO')
