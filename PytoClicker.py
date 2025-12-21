@@ -15,7 +15,7 @@ from pynput.keyboard import Listener, KeyCode, Key
 
 DEFAULT_CONFIG = {
     'about': {
-        'version': '1.3.0'
+        'version': '1.3.1'
     },
     'clicker': {
         'key': 'e',
@@ -154,7 +154,7 @@ clicker = Clicker()
 ##### VENTANA PRINCIPAL #####
 root = tk.Tk()
 
-root.title(f"Jasiel's PytoClicker v{VERSION}")
+root.title(f"PytoClicker v{VERSION}")
 root.resizable(True, False)
 root.attributes('-alpha', 0.8)
 root.attributes("-topmost", True)
@@ -168,6 +168,8 @@ def toggle_titlebar():
     is_maximized = root.state() == 'zoomed'
 
     if anchor_enabled.get():
+        close_button.configure(text='✖', command=root.destroy)
+
         if is_maximized:
             root.state('normal')
             geometry = f'{root.winfo_screenwidth()}x{root.winfo_reqheight()}+0+0'
@@ -177,35 +179,37 @@ def toggle_titlebar():
         root.overrideredirect(True)
         root.geometry(geometry)
     else:
+        close_button.configure(text='✏️', command=lambda: settings_window.deiconify())
+
         root.overrideredirect(False)
         if root.winfo_width() > root.winfo_screenwidth() / 1.1:
             root.geometry('')
 
     # Avisa cuando se activa el clicker o no
 status_text = tk.StringVar(value='DESACTIVADO')
-status_label = tk.Label(root, textvariable=status_text, font=make_font('Bold', 14), padx=16)
+status_label = tk.Label(root, textvariable=status_text, font=make_font('Bold', 16), padx=16)
 status_label.pack(expand=True, side='left')
 
     # Alternar la barra de titulo
 anchor_enabled = tk.BooleanVar()
-pin_button = tk.Checkbutton(root, text='⚓︎', variable=anchor_enabled, font=make_font('Bold', 14), command=toggle_titlebar)
+pin_button = tk.Checkbutton(root, text='⚓', variable=anchor_enabled, font=make_font('Bold', 14), command=toggle_titlebar)
 pin_button.pack(side='left')
 
     # Sirve para cerrar el programa
-close_button = tk.Button(root, text='✖', font=make_font('Bold', 14), command=root.destroy, relief='flat')
+close_button = tk.Button(root, text='✏️', font=(make_font('Bold', 14)), command=lambda: settings_window.deiconify(), relief='flat')
 close_button.pack(side='left')
 
 ##### VENTANA SECUNDARIA #####
 settings_has_focus = threading.Event()
 settings_window = tk.Toplevel(root)
 
-settings_window.title('Configuración de PytoClicker v' + VERSION)
+settings_window.title("Configuración de Jasiel's PytoClicker v" + VERSION)
 settings_window.configure(padx=16, pady=8)
 settings_window.resizable(False, False)
 
 def on_close():
     settings_has_focus.clear()
-    settings_window.iconify()
+    settings_window.withdraw()
 
 settings_window.protocol('WM_DELETE_WINDOW', on_close)
 settings_window.bind('<FocusIn>', lambda *_: settings_has_focus.set())
