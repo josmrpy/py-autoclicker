@@ -15,7 +15,7 @@ from pynput.keyboard import Listener, KeyCode, Key
 
 DEFAULT_CONFIG = {
     'about': {
-        'version': '1.3.1'
+        'version': '1.3.2'
     },
     'clicker': {
         'key': 'e',
@@ -57,13 +57,18 @@ CONFIG_PATH = resource_path('config.ini')
 
 config = ConfigParser()
 
+def write_config(*args, **kwargs):
+    with open(CONFIG_PATH, 'w') as f:
+        config.write(f)
+        f.flush()
+        os.fsync(f.fileno())
+
     # Crea el config.ini por defecto si no existe en appdata/roaming
 if not CONFIG_PATH.exists():
     for section, values in DEFAULT_CONFIG.items():
         config[section] = values
 
-    with open(CONFIG_PATH, 'w') as f:
-        config.write(f)
+    write_config()
 
 config.read(CONFIG_PATH)
 
@@ -71,8 +76,7 @@ config.read(CONFIG_PATH)
 if config.get('about', 'version') != DEFAULT_CONFIG['about']['version']:
     config.set('about', 'version', DEFAULT_CONFIG['about']['version'])
 
-    with open(CONFIG_PATH, 'w') as f:
-        config.write(f)
+    write_config()
 
 VERSION = config.get('about', 'version')
 
@@ -255,6 +259,12 @@ interval_entry = tk.Entry(interval_frame, font=make_font('Medium', 16, 'Nunito')
 interval_entry.pack(fill='x', padx=128)
 
     # Guardar configuración o restaurar valores predeterminados
+def restart():
+    listener.stop()
+    clicker._click_event.clear()
+    root.destroy()
+    os.execv(sys.executable, [sys.executable] + sys.argv)
+
 def apply_changes():
     interval = interval_var.get().strip()
     try:
@@ -272,8 +282,7 @@ def apply_changes():
     config.set('clicker', 'key', hotkey_var.get())
     config.set('clicker', 'seconds', str(interval))
 
-    with open(CONFIG_PATH, 'w') as f:
-        config.write(f)
+    write_config()
 
     messagebox.showinfo(
         'Cambios aplicados',
@@ -281,29 +290,28 @@ def apply_changes():
         'Se reiniciará el programa para que entren en efecto.'
         )
 
-    os.execv(sys.executable, [sys.executable] + sys.argv)
+    root.after(100, restart)
 
 def restore_default():
     for section, values in DEFAULT_CONFIG.items():
         config[section] = values
 
-    with open(CONFIG_PATH, 'w') as f:
-        config.write(f)
+    write_config()
 
     messagebox.showinfo(
         'Valores restablecidos',
         'Los valores por defecto se han restaurado correctamente.\n\n'
         'Se reiniciará el programa para que entren en efecto.'
-    )
+        )
 
-    os.execv(sys.executable, [sys.executable] + sys.argv)
+    root.after(100, restart)
 
 actions_frame = tk.Frame(settings_window, padx=16, pady=16)
 actions_frame.pack(fill='both', expand=True)
 
 tk.Label(
     actions_frame,
-    font=make_font('SemiBold', 14, 'Nunito'),
+    font=make_font('SemiBold', 12, 'Nunito'),
     text='Cierre esta ventana para iniciar PytoClicker').pack(pady=8)
 
 apply_button = tk.Button(actions_frame, font=make_font('SemiBold', 16), text='Aplicar cambios', command=apply_changes)
