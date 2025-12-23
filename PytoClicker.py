@@ -7,15 +7,14 @@ import tkinter as tk
 from tkinter import messagebox
 
 from typing import Literal
-from time import sleep, perf_counter
 from configparser import ConfigParser
+from pynput.keyboard import Listener
 
-from pynput.mouse import Controller, Button
-from pynput.keyboard import Listener, KeyCode, Key
+from autoclicker import Clicker
 
 DEFAULT_CONFIG = {
     'about': {
-        'version': '1.3.2'
+        'version': '1.4.0'
     },
     'clicker': {
         'key': 'e',
@@ -31,20 +30,6 @@ def make_font(
     ):
     return (' '.join((family, weight)), size)
 
-def key_to_str(key) -> str | None:
-    if isinstance(key, KeyCode):
-        return key.char
-    elif isinstance(key, Key):
-        return key.name
-    return None
-
-def str_to_key(key: str) -> KeyCode | Key | None:
-    if len(key) == 1:
-        return KeyCode.from_char(key)
-    elif hasattr(Key, key):
-        return getattr(Key, key)
-    return None
-
 ##### CONFIGURATION Y PATH #####
 def resource_path(relative_path):
     if getattr(sys, 'frozen', False):
@@ -57,7 +42,7 @@ CONFIG_PATH = resource_path('config.ini')
 
 config = ConfigParser()
 
-def write_config(*args, **kwargs):
+def write_config():
     with open(CONFIG_PATH, 'w') as f:
         config.write(f)
         f.flush()
@@ -83,77 +68,7 @@ VERSION = config.get('about', 'version')
 HOTKEY = config.get('clicker', 'key') # default: E
 INTERVAL = config.get('clicker', 'seconds') # default: 0.005
 
-# CLASS Y CLICKER
-mouse = Controller()
-
-class Clicker:
-    def __init__(self):
-        self.active = False
-        self.sleep_mode = False
-
-        self.hotkey = HOTKEY
-        self.interval = float(INTERVAL)
-
-        self._press_time = None
-        self._click_event = threading.Event()
-
-    def clickloop(self):
-        while True:
-            self._click_event.wait()
-            mouse.click(Button.left, 1)
-            sleep(self.interval)
-
-    def handle_pressing(self, key):
-        key_name = key_to_str(key)
-
-        if key_name != self.hotkey:
-            return
-
-        if self._press_time is None:
-            self._press_time = perf_counter()
-
-    def handle_release(self, key):
-        key_name = key_to_str(key)
-
-        if not key_name:
-            return
-
-        if is_writing.is_set():
-            settings_window.after(0, hotkey_var.set, key_name)
-            is_writing.clear()
-            return
-
-        if key_name != self.hotkey:
-            return
-
-        if self._press_time is None:
-            return
-
-        elapsed = perf_counter() - self._press_time
-        self._press_time = None
-
-        if not settings_has_focus.is_set():
-            if elapsed > 0.5:
-                self.sleep_mode = not self.sleep_mode
-
-                if self.sleep_mode:
-                    self.active = False
-                    self._click_event.clear()
-
-                    root.after(0, status_text.set, 'EN REPOSO')
-                else:
-                    root.after(0, status_text.set, 'DESACTIVADO')
-            elif not self.sleep_mode:
-                self.active = not self.active
-
-                if self.active:
-                    self._click_event.set()
-                else:
-                    self._click_event.clear()
-
-                root.after(0, update_label)
-
-clicker = Clicker()
+clicker = Clicker(HOTKEY, float(INTERVAL))
 
 ##### VENTANA PRINCIPAL #####
 root = tk.Tk()
@@ -163,16 +78,11 @@ root.resizable(True, False)
 root.attributes('-alpha', 0.8)
 root.attributes("-topmost", True)
 
-def update_label():
-    status_text.set('ACTIVADO' if clicker.active else 'DESACTIVADO')
-    root.update_idletasks()
-    root.minsize(status_label.winfo_reqwidth(), 0)
-
 def toggle_titlebar():
     is_maximized = root.state() == 'zoomed'
 
     if anchor_enabled.get():
-        close_button.configure(text='✖', command=root.destroy)
+        extra_button.configure(text='✖', command=root.destroy)
 
         if is_maximized:
             root.state('normal')
@@ -183,15 +93,15 @@ def toggle_titlebar():
         root.overrideredirect(True)
         root.geometry(geometry)
     else:
-        close_button.configure(text='✏️', command=lambda: settings_window.deiconify())
+        extra_button.configure(text='✏️', command=lambda: settings_window.deiconify())
 
         root.overrideredirect(False)
         if root.winfo_width() > root.winfo_screenwidth() / 1.1:
             root.geometry('')
 
     # Avisa cuando se activa el clicker o no
-status_text = tk.StringVar(value='DESACTIVADO')
-status_label = tk.Label(root, textvariable=status_text, font=make_font('Bold', 16), padx=16)
+status_var = tk.StringVar(value='DESACTIVADO')
+status_label = tk.Label(root, textvariable=status_var, font=make_font('Bold', 16), padx=16)
 status_label.pack(expand=True, side='left')
 
     # Alternar la barra de titulo
@@ -200,53 +110,84 @@ pin_button = tk.Checkbutton(root, text='⚓', variable=anchor_enabled, font=make
 pin_button.pack(side='left')
 
     # Sirve para cerrar el programa
-close_button = tk.Button(root, text='✏️', font=(make_font('Bold', 14)), command=lambda: settings_window.deiconify(), relief='flat')
-close_button.pack(side='left')
+extra_button = tk.Button(root, text='✏️', font=(make_font('Bold', 14)), command=lambda: settings_window.deiconify(), relief='flat')
+extra_button.pack(side='left')
 
 ##### VENTANA SECUNDARIA #####
 settings_has_focus = threading.Event()
+def handle_settings_focus(state: bool):
+    settings_has_focus.set() if state else settings_has_focus.clear()
+    clicker.force_sleep(state)
 settings_window = tk.Toplevel(root)
 
 settings_window.title("Configuración de Jasiel's PytoClicker v" + VERSION)
 settings_window.configure(padx=16, pady=8)
 settings_window.resizable(False, False)
 
-def on_close():
-    settings_has_focus.clear()
+def on_settings_close():
     settings_window.withdraw()
 
-settings_window.protocol('WM_DELETE_WINDOW', on_close)
-settings_window.bind('<FocusIn>', lambda *_: settings_has_focus.set())
-settings_window.bind('<FocusOut>', lambda *_: settings_has_focus.clear())
+settings_window.protocol('WM_DELETE_WINDOW', on_settings_close)
+settings_window.bind('<FocusIn>', lambda *_: handle_settings_focus(True))
+settings_window.bind('<FocusOut>', lambda *_: handle_settings_focus(False))
 
-tk.Label(settings_window, font=make_font('SemiBold', 32), text='¡Bienvenido de vuelta!').pack()
-tk.Label(settings_window, font=make_font('Medium', 24), text="Jasiel's PytoClicker").pack()
+    # Textos de bienvenida
+tk.Label(
+    settings_window,
+    font=make_font('SemiBold', 32),
+    text='¡Bienvenido de vuelta!'
+).pack()
 
-advice = f"""Tecla de activación actual: {HOTKEY}
+tk.Label(
+    settings_window,
+    font=make_font('Medium', 24),
+    text="Jasiel's PytoClicker"
+).pack()
+
+tk.Label(
+    settings_window,
+    font=make_font('SemiBold', 16, 'Nunito'),
+    text=
+f"""Tecla de activación actual: {HOTKEY}
 
 La tecla de activación funciona de dos formas:
 
 Pulsación corta -> activar / desactivar
 Mantener presionada (0.5 s) -> modo reposo"""
-tk.Label(settings_window, font=make_font('SemiBold', 16, 'Nunito'), text=advice).pack(pady=16, padx=64)
+).pack(pady=16, padx=64)
 
+##### CAMBIAR CONFIGURACIÓN PREDETERMINADA #####E
+def on_hotkey_keyrelease(_):
+    if clicker.last_key:
+        hotkey_var.set(clicker.last_key)
+        clicker.last_key = None
+
+def on_interval_keypress(e):
+    keysym = e.keysym
+
+    try:
+        int(keysym)
+    except:
+        if keysym not in ['period', 'BackSpace']:
+            return 'break'
     # Cambiar la tecla hotkey
-is_writing = threading.Event()
 
 hotkey_frame = tk.Frame(settings_window)
 hotkey_frame.pack(pady=16, fill='x')
 
 hotkey_var = tk.StringVar(value=HOTKEY)
 
-tk.Label(hotkey_frame, font=make_font('Medium', 16), text=f'Cambiar tecla de activación').pack()
+tk.Label(
+    hotkey_frame,
+    font=make_font('Medium', 16),
+    text=f'Cambiar tecla de activación'
+).pack()
+
 hotkey_entry = tk.Entry(hotkey_frame, font=make_font('Medium', 16, 'Nunito'), textvariable=hotkey_var,)
 hotkey_entry.pack(fill='x', padx=128)
 
-def on_keypress(*_):
-    is_writing.set()
-    return 'break'
-
-hotkey_entry.bind("<KeyPress>", on_keypress)
+hotkey_entry.bind("<KeyPress>", 'break')
+hotkey_entry.bind('<KeyRelease>', on_hotkey_keyrelease)
 
     # Cambiar el intervalo de clicks
 interval_frame = tk.Frame(settings_window)
@@ -254,14 +195,21 @@ interval_frame.pack(pady=16, fill='x')
 
 interval_var = tk.StringVar(value=INTERVAL)
 
-tk.Label(interval_frame, font=make_font('Medium', 16), text=f'Intervalo de clics (segundos)').pack()
+tk.Label(
+    interval_frame,
+    font=make_font('Medium', 16),
+    text=f'Intervalo de clics (segundos)'
+).pack()
+
 interval_entry = tk.Entry(interval_frame, font=make_font('Medium', 16, 'Nunito'), textvariable=interval_var)
 interval_entry.pack(fill='x', padx=128)
 
+interval_entry.bind('<KeyPress>', on_interval_keypress)
+
     # Guardar configuración o restaurar valores predeterminados
 def restart():
-    listener.stop()
     clicker._click_event.clear()
+    listener.stop()
     root.destroy()
     os.execv(sys.executable, [sys.executable] + sys.argv)
 
@@ -288,7 +236,7 @@ def apply_changes():
         'Cambios aplicados',
         'Los cambios se aplicaron correctamente.\n\n'
         'Se reiniciará el programa para que entren en efecto.'
-        )
+    )
 
     root.after(100, restart)
 
@@ -302,25 +250,59 @@ def restore_default():
         'Valores restablecidos',
         'Los valores por defecto se han restaurado correctamente.\n\n'
         'Se reiniciará el programa para que entren en efecto.'
-        )
+    )
 
     root.after(100, restart)
 
 actions_frame = tk.Frame(settings_window, padx=16, pady=16)
 actions_frame.pack(fill='both', expand=True)
 
+    # Advertencia
 tk.Label(
     actions_frame,
     font=make_font('SemiBold', 12, 'Nunito'),
-    text='Cierre esta ventana para iniciar PytoClicker').pack(pady=8)
+    text='Cierre esta ventana para iniciar PytoClicker'
+).pack(pady=8)
 
-apply_button = tk.Button(actions_frame, font=make_font('SemiBold', 16), text='Aplicar cambios', command=apply_changes)
-apply_button.pack(side='left', expand=True)
+    # Botón de aplicar cambios
+tk.Button(
+    actions_frame,
+    font=make_font('SemiBold', 16),
+    text='Aplicar cambios',
+    command=apply_changes
+).pack(side='left', expand=True)
 
-restore_button = tk.Button(actions_frame, font=make_font('SemiBold', 16), text='Restablecer valores', command=restore_default)
-restore_button.pack(side='left', expand=True)
+    # Botón de restaurar valores predeterminados
+tk.Button(
+    actions_frame,
+    font=make_font('SemiBold', 16),
+    text='Restablecer valores',
+    command=restore_default
+).pack(side='left', expand=True)
 
-# Threads + loop principal
+##### THREADS + NOTIFIER + LOOP PRINCIPAL #####
+def update_label():
+    if clicker.sleep_mode:
+        status_var.set('EN REPOSO')
+        status_label.configure(state='disabled')
+    else:
+        status_label.configure(state='active')
+
+        if clicker.active:
+            status_var.set('ACTIVADO')
+        else:
+            status_var.set('DESACTIVADO')
+
+    root.minsize(status_label.winfo_reqwidth(), 0)
+
+def handle_status():
+    if settings_has_focus.is_set():
+        clicker.force_sleep(True, False)
+
+    root.after(0, update_label)
+
+clicker.set_notifier(handle_status)
+
 threading.Thread(target=clicker.clickloop, daemon=True).start()
 
 listener = Listener(on_press=clicker.handle_pressing, on_release=clicker.handle_release)
