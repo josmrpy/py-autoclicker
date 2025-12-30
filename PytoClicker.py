@@ -14,7 +14,7 @@ from tkinter import messagebox
 from autoclicker import Clicker
 
 DEFAULT_CONFIG = {
-    "about": {"version": "1.5.0"},
+    "about": {"version": "1.5.1"},
     "clicker": {"key": "e", "seconds": "0.005"},
 }
 
@@ -81,27 +81,42 @@ def write_config():
 
 
 def restore_default_config():
-    for section, values in DEFAULT_CONFIG.items():
-        config[section] = values
+    for section, key in DEFAULT_CONFIG.items():
+        config[section] = key
 
     write_config()
 
 
 # Crea el config.ini por defecto si no existe en appdata/roaming
-if not CONFIG_PATH.exists():
-    restore_default_config()
-
 try:
+    if not CONFIG_PATH.exists():
+        raise FileNotFoundError
+
     config.read(CONFIG_PATH)
-except:
+
+    program_version = DEFAULT_CONFIG["about"]["version"]
+    saved_version = config.get("about", "version")
+
+    if saved_version != program_version:
+        raise ValueError
+except ValueError:
+    print(1)
+    program_version = DEFAULT_CONFIG["about"]["version"]
+
+    for section, option in DEFAULT_CONFIG.items():
+        if not config.has_section(section):
+            config.add_section(section)
+
+        for key, value in option.items():
+            if not config.has_option(section, key):
+                config.set(section, key, value)
+
+    config.set("about", "version", program_version)
+    write_config()
+except (FileNotFoundError, Exception):
+    print(2)
     restore_default_config()
     config.read(CONFIG_PATH)
-
-# Actualiza la versión en config.ini si es necesario
-if config.get("about", "version") != DEFAULT_CONFIG["about"]["version"]:
-    config.set("about", "version", DEFAULT_CONFIG["about"]["version"])
-
-    write_config()
 
 VERSION = config.get("about", "version")
 

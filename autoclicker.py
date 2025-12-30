@@ -71,16 +71,16 @@ class Clicker:
             self._press_time = perf_counter()
 
     def handle_release(self, key):
-        if self.locked:
-            if self._press_time:
-                self._press_time = None
-            return
-
         key_name = key_to_str(key)
 
         if key_name:
             self.last_key = key_name
         else:
+            return
+
+        if self.locked:
+            if self._press_time:
+                self._press_time = None
             return
 
         if key_name != self.hotkey:
