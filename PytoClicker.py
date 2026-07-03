@@ -13,7 +13,7 @@ from tkinter import ttk, messagebox
 
 from autoclicker import Clicker
 
-APP_VERSION = "1.5.3"
+APP_VERSION = "2.0.0"
 
 DEFAULT_CONFIG = {
     "clicker": {"key": "e", "seconds": "0.005"},
@@ -108,8 +108,17 @@ clicker = Clicker(HOTKEY, float(INTERVAL))
 
 ##### VENTANA PRINCIPAL -> root, indica el estado del clicker #####
 ROOT_SIZE = [270, 35]
-BACKGROUND = "#E8EBE0"
-FOREGROUND = "#45304C"
+
+BACKGROUND = "#1E1B2E"  # fondo principal, gris violeta oscuro
+BACKGROUND_ALT = (
+    "#272338"  # variante ligeramente más clara (paneles internos, si se necesita)
+)
+FOREGROUND = "#EDE9F7"  # texto principal, lila muy claro
+FOREGROUND_MUTED = "#A9A3C2"  # texto secundario / notas
+ACCENT = "#8B5CF6"  # morado vibrante, para botones y estados activos
+ACCENT_MUTED = "#6D28D9"  # variante oscura, hover/pressed
+ACTIVE_COLOR = "#34D399"  # verde suave para el estado "ACTIVADO"
+INACTIVE_COLOR = FOREGROUND_MUTED
 
 root = tk.Tk()
 root.geometry(f"{ROOT_SIZE[0]}x{ROOT_SIZE[1]}")
@@ -122,12 +131,39 @@ root.attributes("-topmost", True)
 
 ### Estilos de las ventanas
 style = ttk.Style(root)
+style.theme_use(
+    "clam"
+)  # necesario para que ttk respete background/foreground en Windows
 
 style.configure(".", foreground=FOREGROUND, background=BACKGROUND)
 
-style.configure("Status.TLabel", font=get_font("Fredoka", "Bold", 14))
-style.configure("Dingbats.TButton", font=get_font("Fredoka", "dingbats", 14))
-style.configure("Dingbats.TCheckbutton", font=get_font("Fredoka", "dingbats", 18))
+style.configure(
+    "Status.TLabel", font=get_font("Fredoka", "Bold", 14), foreground=INACTIVE_COLOR
+)
+style.configure(
+    "Dingbats.TButton",
+    font=get_font("Fredoka", "dingbats", 14),
+    background=BACKGROUND_ALT,
+    foreground=FOREGROUND,
+    borderwidth=0,
+)
+style.map(
+    "Dingbats.TButton",
+    background=[("active", ACCENT_MUTED)],
+    foreground=[("active", FOREGROUND)],
+)
+
+style.configure(
+    "Dingbats.TCheckbutton",
+    font=get_font("Fredoka", "dingbats", 18),
+    background=BACKGROUND,
+    foreground=FOREGROUND,
+)
+style.map(
+    "Dingbats.TCheckbutton",
+    background=[("active", BACKGROUND)],
+    foreground=[("selected", ACCENT), ("active", ACCENT)],
+)
 
 style.configure("Icon.TLabel", font=get_font("Fredoka", "dingbats", 20))
 style.configure("OneTitle.TLabel", font=get_font("Fredoka", "One", 20))
@@ -137,7 +173,43 @@ style.configure("Nunito.TLabel", font=get_font("Nunito", "SemiBold", 16))
 style.configure("FreOne.TLabel", font=get_font("Fredoka", "One", 16))
 
 style.configure("info.TLabel", font=get_font("Fredoka", "Medium", 14))
-style.configure("Entry.TEntry", font=get_font("Nunito", "SemiBold", 33))
+style.configure(
+    "Entry.TEntry",
+    font=get_font("Nunito", "SemiBold", 33),
+    fieldbackground=BACKGROUND_ALT,
+    foreground=FOREGROUND,
+    insertcolor=FOREGROUND,
+    borderwidth=0,
+)
+
+# Botón con color de acento (para acciones principales, ej. "Aplicar cambios")
+style.configure(
+    "Accent.TButton",
+    font=get_font("Fredoka", "One", 16),
+    background=ACCENT,
+    foreground="#FFFFFF",
+    borderwidth=0,
+    padding=6,
+)
+style.map(
+    "Accent.TButton",
+    background=[("active", ACCENT_MUTED), ("pressed", ACCENT_MUTED)],
+)
+
+# Botón secundario neutro (ej. "Restablecer valores")
+style.configure(
+    "settings.TButton",
+    font=get_font("Fredoka", "One", 16),
+    background=BACKGROUND_ALT,
+    foreground=FOREGROUND,
+    borderwidth=0,
+    padding=6,
+)
+style.map(
+    "settings.TButton",
+    background=[("active", ACCENT_MUTED)],
+    foreground=[("active", FOREGROUND)],
+)
 
 
 def toggle_titlebar():
@@ -205,7 +277,6 @@ status_label.pack(side=tk.LEFT, expand=True, fill=tk.X)
 pin_button.pack(side=tk.LEFT)
 
 ##### VENTANA SECUNDARIA -> configuración del autoclicker #####
-settings_has_focus = threading.Event()
 
 settings_win = tk.Toplevel(root)
 settings_win.title("Configuración de Jasiel's PytoClicker v" + APP_VERSION)
@@ -216,12 +287,6 @@ settings_win.protocol("WM_DELETE_WINDOW", settings_win.withdraw)
 
 def handle_settings_focus(state: bool):
     clicker.locked = state
-
-    if state:
-        settings_has_focus.set()
-    else:
-        settings_has_focus.clear()
-
     clicker.force_sleep(state)
 
 
@@ -284,6 +349,7 @@ hotkey_entry = ttk.Entry(
     hotkey_frame,
     font=get_font("Nunito", "SemiBold", 14),
     textvariable=hotkey_var,
+    style="Entry.TEntry",
 )
 
 
@@ -317,6 +383,7 @@ interval_entry = ttk.Entry(
     textvariable=interval_var,
     validate="key",
     validatecommand=(root.register(validate_float), "%P"),
+    style="Entry.TEntry",
 )
 
 ### Aplicar cambios o restaurar
@@ -326,13 +393,12 @@ reset_note = ttk.Label(
     actions_frame,
     font=get_font("Nunito", "SemiBold", 12),
     text="Cierre esta ventana para iniciar PytoClicker",
+    foreground=FOREGROUND_MUTED,
 )
-
-style.configure("settings.TButton", font=get_font("Fredoka", "One", 16))
 
 apply_button = ttk.Button(
     actions_frame,
-    style="settings.TButton",
+    style="Accent.TButton",
     text="Aplicar cambios",
     command=apply_changes,
 )
@@ -359,6 +425,7 @@ ttk.Label(
 ttk.Label(
     settings_win,
     font=get_font("Nunito", "SemiBold", 16),
+    foreground=FOREGROUND_MUTED,
     text=f"""Tecla de activación actual: {HOTKEY}
 
 La tecla de activación funciona de dos formas:
@@ -400,16 +467,20 @@ def update_label():
     if clicker.sleep_mode:
         status = "EN REPOSO"
         label_state = "disabled"
+        status_color = INACTIVE_COLOR
     else:
         label_state = "normal"
 
         if clicker.active:
             status = "ACTIVADO"
+            status_color = ACTIVE_COLOR
         else:
             status = "DESACTIVADO"
+            status_color = INACTIVE_COLOR
 
     status_var.set(status)
     status_label.configure(state=label_state)
+    style.configure("Status.TLabel", foreground=status_color)
 
 
 clicker.set_notifier(lambda: root.after(0, update_label))
