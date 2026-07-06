@@ -13,7 +13,7 @@ from tkinter import ttk, messagebox
 
 from autoclicker import Clicker
 
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.0.1"
 
 DEFAULT_CONFIG = {
     "clicker": {"key": "e", "seconds": "0.005"},
@@ -38,9 +38,13 @@ def get_font(family: Literal["Fredoka", "Nunito"], weight: str, size: int):
 
 def resource_path(relative_path, is_config=False):
     if is_config:
-        appdata_path = Path.home() / "AppData/Roaming/PytoClicker"
-        appdata_path.mkdir(exist_ok=True)
-        return appdata_path / relative_path
+        if getattr(sys, "frozen", False):
+            # Corriendo como .exe
+            base_path = Path(sys.executable).parent
+        else:
+            # Corriendo como script
+            base_path = Path(__file__).parent
+        return base_path / relative_path
 
     try:
         base_path = Path(getattr(sys, "_MEIPASS"))
