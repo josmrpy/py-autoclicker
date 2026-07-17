@@ -13,7 +13,7 @@ from tkinter import ttk, messagebox
 
 from autoclicker import Clicker
 
-APP_VERSION = "2.0.1"
+APP_VERSION = "2.0.2"
 
 DEFAULT_CONFIG = {
     "clicker": {"key": "e", "seconds": "0.005"},
@@ -36,16 +36,7 @@ def get_font(family: Literal["Fredoka", "Nunito"], weight: str, size: int):
     return (font, size)
 
 
-def resource_path(relative_path, is_config=False):
-    if is_config:
-        if getattr(sys, "frozen", False):
-            # Corriendo como .exe
-            base_path = Path(sys.executable).parent
-        else:
-            # Corriendo como script
-            base_path = Path(__file__).parent
-        return base_path / relative_path
-
+def resource_path(relative_path):
     try:
         base_path = Path(getattr(sys, "_MEIPASS"))
     except AttributeError:
@@ -54,7 +45,17 @@ def resource_path(relative_path, is_config=False):
     return base_path / relative_path
 
 
-def load_font(font_path):
+def config_path(relative_path):
+    if getattr(sys, "frozen", False):
+        # Corriendo como .exe
+        base_path = Path(sys.executable).parent
+    else:
+        # Corriendo como script
+        base_path = Path(__file__).parent
+    return base_path / relative_path
+
+
+def load_font(font_path) -> bool:
     font_path = resource_path("assets/" + font_path)
 
     if not os.path.exists(font_path):
@@ -76,7 +77,7 @@ fonts = [
 for font in fonts:
     load_font(font + ".ttf")
 
-CONFIG_PATH = resource_path("config.ini", True)
+CONFIG_PATH = config_path("config.ini")
 
 config = ConfigParser()
 
@@ -114,9 +115,7 @@ clicker = Clicker(HOTKEY, float(INTERVAL))
 ROOT_SIZE = [270, 35]
 
 BACKGROUND = "#1E1B2E"  # fondo principal, gris violeta oscuro
-BACKGROUND_ALT = (
-    "#272338"  # variante ligeramente más clara (paneles internos, si se necesita)
-)
+BACKGROUND_ALT = "#272338"  # variante ligeramente más clara
 FOREGROUND = "#EDE9F7"  # texto principal, lila muy claro
 FOREGROUND_MUTED = "#A9A3C2"  # texto secundario / notas
 ACCENT = "#8B5CF6"  # morado vibrante, para botones y estados activos
@@ -135,9 +134,7 @@ root.attributes("-topmost", True)
 
 ### Estilos de las ventanas
 style = ttk.Style(root)
-style.theme_use(
-    "clam"
-)  # necesario para que ttk respete background/foreground en Windows
+style.theme_use("clam")
 
 style.configure(".", foreground=FOREGROUND, background=BACKGROUND)
 
