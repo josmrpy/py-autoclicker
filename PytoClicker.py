@@ -13,7 +13,7 @@ from tkinter import ttk, messagebox
 
 from autoclicker import Clicker
 
-APP_VERSION = "2.0.2"
+APP_VERSION = "2.0.3"
 
 DEFAULT_CONFIG = {
     "clicker": {"key": "e", "seconds": "0.005"},
@@ -69,13 +69,24 @@ def load_font(font_path) -> bool:
 
 ##### CONFIGURATION Y PATH #####
 fonts = [
-    "Fredoka-VariableFont",
+    "Fredoka-Medium",
+    "Fredoka-Bold",
     "Fredoka-One",
     "Fredoka-dingbats",
-    "Nunito-VariableFont",
+    "Nunito-Medium",
+    "Nunito-SemiBold",
 ]
+
+loaded_fonts = []
+
 for font in fonts:
-    load_font(font + ".ttf")
+    font_path = resource_path(f"assets/{font}.ttf")
+    loaded = load_font(f"{font}.ttf")
+    loaded_fonts.append((font, font_path, loaded))
+
+if not getattr(sys, "frozen", False):
+    for name, path, loaded in loaded_fonts:
+        print(f"{name}: {'OK' if loaded else 'ERROR'} -> {path}")
 
 CONFIG_PATH = config_path("config.ini")
 
