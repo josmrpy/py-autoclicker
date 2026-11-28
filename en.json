@@ -1,0 +1,31 @@
+{
+    "status": {
+        "inactive": "INACTIVE",
+        "active": "ACTIVE",
+        "sleep": "SLEEP MODE"
+    },
+    "settings": {
+        "title": "PytoClicker v{version} Settings",
+        "close_to_start": "Close this window to start PytoClicker",
+        "apply": "Apply changes",
+        "reset": "Restore defaults",
+        "change_hotkey": "Change activation key",
+        "click_interval": "Click interval (seconds)",
+        "language": "Change language"
+    },
+    "welcome": {
+        "title": "Welcome back!",
+        "current_hotkey": "Current activation key: {hotkey}",
+        "hotkey_instructions": "The activation key works in two ways:\n\nShort press ➜ toggle on / off\nHold (0.5 s) ➜ sleep mode"
+    },
+    "validation": {
+        "invalid_value_title": "Invalid value",
+        "invalid_interval": "Please enter a valid number greater than 0 (seconds)"
+    },
+    "messages": {
+        "applied_title": "Changes applied",
+        "applied_body": "The changes were applied successfully.\n\nThe program will restart for them to take effect.",
+        "reset_title": "Defaults restored",
+        "reset_body": "The default values were restored successfully.\n\nThe program will restart for them to take effect."
+    }
+}

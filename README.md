@@ -1,100 +1,91 @@
 # PytoClicker
 
-Un autoclicker ligero desarrollado en Python con una interfaz simple y configurable.
+![Windows](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows&logoColor=white)
+![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Version](https://img.shields.io/badge/version-3.0-blue)
+![Status](https://img.shields.io/badge/status-active-green)
 
-## ¿Qué hace?
+PytoClicker is a lightweight Windows desktop autoclicker with a small, configurable floating interface. It repeatedly clicks the left mouse button while enabled and lets you control it with a keyboard key.
 
-PytoClicker automatiza clics del botón izquierdo del mouse a intervalos personalizables. Incluye una interfaz flotante, una tecla de activación configurable y un modo reposo para pausar rápidamente la automatización.
+This repository is primarily intended to showcase my work and development process.
 
-## Características
+## Features
 
-* Hotkey configurable.
-* Intervalo de clic configurable.
-* Activación mediante pulsación corta.
-* Modo reposo mediante pulsación larga.
-* Configuración persistente mediante `config.ini`.
-* Interfaz flotante siempre visible.
-* Tipografías personalizadas (Fredoka y Nunito).
-* Pausa automática mientras la ventana de configuración está enfocada.
+- Set the activation key and click interval in the settings window.
+- Use a short press to turn clicking on or off, or hold the activation key for more than 0.5 seconds to toggle sleep mode.
+- Keep the compact toolbar above other windows and optionally pin it without a title bar.
+- Choose English or Spanish; settings are saved in `config.ini`.
+- Clicking is suspended while the settings window is focused.
 
-## Instalación
+## Requirements
 
-### Requisitos
+- Windows
+- Python 3.10 or later
+- Tk support in your Python installation (included with the standard Windows installer)
 
-* Python 3.6 o superior
-* `pynput`
+## Get started
 
-### Dependencias
+Clone the repository and open a terminal in the project directory:
 
-```bash
-pip install pynput
+```powershell
+git clone https://github.com/josmrpy/PyAutoClicker.git
+cd PyAutoClicker
 ```
 
-### Ejecutar
+Create and activate a virtual environment, install the dependency, and start the app:
 
-```bash
-python main.py
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python PytoClicker.py
 ```
 
-## Uso
+The settings window opens with the compact toolbar. Close the settings window to begin using the toolbar. On first run, PytoClicker creates `config.ini` beside the application script if it does not already exist.
 
-Por defecto, la aplicación utiliza:
+## Use and configure
+
+By default, the activation key is `e` and the click interval is `0.005` seconds.
+
+| Action                                            | Result                                           |
+| ------------------------------------------------- | ------------------------------------------------ |
+| Briefly press the activation key                  | Toggle clicking on or off                        |
+| Hold the activation key for more than 0.5 seconds | Toggle sleep mode                                |
+| Open the settings window                          | Change the activation key, interval, or language |
+
+The activation key can be a single character or a named key supported by `pynput`; key combinations are not supported. Applying settings or restoring defaults restarts the application for the changes to take effect. You can also edit `config.ini` while the application is closed. Its settings are:
 
 ```ini
 [clicker]
 key = e
 seconds = 0.005
+lang = spanish
+alpha = 0.8
 ```
 
-### Comportamiento de la hotkey
+`seconds` must be greater than zero. `lang` can be `english` or `spanish`; `alpha` controls the toolbar opacity.
 
-| Acción                  | Resultado                         |
-| ----------------------- | --------------------------------- |
-| Pulsación corta         | Activa o desactiva el autoclicker |
-| Pulsación larga (>0.5s) | Activa o desactiva el modo reposo |
+## Project files
 
-## Configuración
+- `PytoClicker.py` — desktop interface, configuration, and application startup
+- `autoclicker.py` — keyboard handling and mouse-click loop
+- `en.json`, `es.json` — interface translations
+- `assets/` — fonts and application icon
+- `requirements.txt` — Python dependencies
+- `main.spec` — PyInstaller packaging configuration
 
-Los ajustes se almacenan en `config.ini`.
+## Get help
 
-```ini
-[clicker]
-key = e
-seconds = 0.005
-```
+For questions or to report a problem, [open an issue](https://github.com/josmrpy/PyAutoClicker/issues). Please include your Windows version, Python version, and steps to reproduce the issue.
 
-También pueden modificarse desde la ventana de configuración integrada.
+## Contributions
 
-## Estructura del proyecto
+This project does not currently maintain separate contribution guidelines or accept guaranteed contributions.
 
-```text
-PytoClicker/
-├── main.py
-├── autoclicker.py
-├── config.ini
-├── assets/
-└── README.md
-```
+## License
 
-## Tecnologías
+No open-source license has been selected. Viewing the source does not grant permission to reuse, modify, or distribute it. All rights remain with the author unless otherwise stated.
 
-* Python
-* Tkinter / ttk
-* pynput
-* threading
-* configparser
-* ctypes
-* Win32 API
+## Maintainer
 
-## Versión
-
-v2.0.3
-
-## Autor
-
-**Josimar M.**
-GitHub: **@josmr-py**
-
----
-
-Desarrollado en Python como un proyecto personal para aprender sobre interfaces gráficas, eventos globales de teclado y automatización de escritorio.
+Created and maintained by [Josimar M. (@josmrpy)](https://github.com/josmrpy).

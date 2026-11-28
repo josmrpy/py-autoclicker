@@ -1,9 +1,25 @@
+"""
+El nombre "hotkey" se menciona 30+ veces en todo el código (autoclicker + pytoclicker).
+
+Quiero aclarar que "hotkey" es un typo, lo usé solo para diferenciarlo claramente
+    de [KeyCode, Key] de pynput, "hotkey" solo es un tipo str que hace referencia a
+    una tecla individual que presiona el usuario, ya sea [1, $, a, shift]...
+
+No es lo mismo que la definición real de "hotkey" (una combinación de teclas),
+    el programa no soporta combinaciones de teclas
+
+Al estar tan integrado al código, es más estable mantenerlo así.
+
+- Josimar M. (josmr.py)
+"""
+
 import sys
-import os
 import ctypes
 import threading
+import json
+import subprocess
 from pathlib import Path
-from typing import Literal, overload
+from typing import Literal, overload, TypeAlias
 from configparser import ConfigParser
 
 from pynput.keyboard import Listener
@@ -11,64 +27,105 @@ from pynput.keyboard import Listener
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-from autoclicker import Clicker
+from autoclicker import Clicker, stringToKey
 
-APP_VERSION = "2.0.3"
+APP_VERSION = "3.0"
 
 DEFAULT_CONFIG = {
-    "clicker": {"key": "e", "seconds": "0.005"},
+    "clicker": {"key": "e", "seconds": "0.005", "lang": "spanish", "alpha": "0.8"}
+}
+
+LANGUAGE_FILES = {
+    "spanish": "es.json",
+    "english": "en.json",
 }
 
 
-##### FUNCIONES AUXILIARES #####
+# * FUNCIONES AUXILIARES : para cargar cosas
+def getRelativePath(relativePath: str):
+    # _internal/ en --onedir
+    return Path(__file__).parent / relativePath
+
+
+def loadTranslations(language):
+    language = language if language in LANGUAGE_FILES else "spanish"
+    with open(getRelativePath(LANGUAGE_FILES[language]), "r", encoding="utf-8") as f:
+        translations = json.load(f)
+    return translations
+
+
+## * CONFIGURACION E IDIOMA : json, configparser
+CONFIG_PATH = getRelativePath("config.ini")
+
+config = ConfigParser()
+
+
+def writeConfig():
+    with open(CONFIG_PATH, "w") as f:
+        config.write(f)
+        f.flush()
+
+
+def restoreConfig():
+    for section, key in DEFAULT_CONFIG.items():
+        config[section] = key
+    writeConfig()
+
+
+## * MANEJO DE ERRORES EN EL CONFIG.INI : restablecer si...
+try:
+    # ! Si no existe
+    if not CONFIG_PATH.exists():
+        raise FileNotFoundError("config.ini file doesn't exist")
+
+    config.read(CONFIG_PATH)
+
+    configSections = config.sections()
+    # ! Si falta la sección [clicker]
+    if "clicker" not in configSections:
+        raise KeyError("config.ini file is missing a section")
+    # Según el DEFAULT_CONFIG...
+    for key in DEFAULT_CONFIG["clicker"]:
+        # ! Si falta una key en el .ini del usuario
+        if key not in config["clicker"]:
+            raise KeyError("A key is missing")
+        value = config["clicker"][key]
+        # ! Si un valor está vacío
+        if not value:
+            raise ValueError("Value is empty")
+        # ! Si un numero no se puede convertir
+        elif key in ("seconds", "alpha"):
+            float(value)  # ValueError
+        # ! Si el idioma no existe
+        elif key == "lang":
+            if value not in LANGUAGE_FILES:
+                raise ValueError("language not supported")
+        # ! Si la tecla de activación no es correcta
+        else:
+            if not stringToKey(value):
+                raise ValueError("not a valid key")
+except (FileNotFoundError, KeyError, ValueError) as e:
+    restoreConfig()
+    config.read(CONFIG_PATH)
+
+### * CARGAR CONFIG
+HOTKEY = config.get("clicker", "key")
+INTERVAL = config.getfloat("clicker", "seconds")
+LANG = config.get("clicker", "lang").strip().lower()
+# TODO: Solo se puede cambiar desde el propio .ini, talvez agregarlo al TopLevel(configWindow)
+ALPHA = config.getfloat("clicker", "alpha", fallback="0.8")
+
+translations = loadTranslations(LANG)
+
+clicker = Clicker(HOTKEY, INTERVAL)
+
+## * FUENTES DE LETRA : variables, funciones y cargado
 FREDOKA_WEIGHTS = Literal["Medium", "Bold", "One", "dingbats"]
 NUNITO_WEIGHTS = Literal["Medium", "SemiBold"]
+fontFamily: TypeAlias = Literal["Fredoka", "Nunito"]
+fontWeight: TypeAlias = FREDOKA_WEIGHTS | NUNITO_WEIGHTS
 
-
-@overload
-def get_font(family: Literal["Fredoka"], weight: FREDOKA_WEIGHTS, size: int): ...
-@overload
-def get_font(family: Literal["Nunito"], weight: NUNITO_WEIGHTS, size: int): ...
-
-
-def get_font(family: Literal["Fredoka", "Nunito"], weight: str, size: int):
-    font = " ".join((family, weight))
-    return (font, size)
-
-
-def resource_path(relative_path):
-    try:
-        base_path = Path(getattr(sys, "_MEIPASS"))
-    except AttributeError:
-        base_path = Path(__file__).parent
-
-    return base_path / relative_path
-
-
-def config_path(relative_path):
-    if getattr(sys, "frozen", False):
-        # Corriendo como .exe
-        base_path = Path(sys.executable).parent
-    else:
-        # Corriendo como script
-        base_path = Path(__file__).parent
-    return base_path / relative_path
-
-
-def load_font(font_path) -> bool:
-    font_path = resource_path("assets/" + font_path)
-
-    if not os.path.exists(font_path):
-        return False
-
-    gdi32 = ctypes.WinDLL("gdi32.dll")
-
-    result = gdi32.AddFontResourceExW(str(font_path), 0x10, 0)
-    return result != 0
-
-
-##### CONFIGURATION Y PATH #####
-fonts = [
+FONT_FILES = [
     "Fredoka-Medium",
     "Fredoka-Bold",
     "Fredoka-One",
@@ -77,85 +134,73 @@ fonts = [
     "Nunito-SemiBold",
 ]
 
-loaded_fonts = []
 
-for font in fonts:
-    font_path = resource_path(f"assets/{font}.ttf")
-    loaded = load_font(f"{font}.ttf")
-    loaded_fonts.append((font, font_path, loaded))
-
-if not getattr(sys, "frozen", False):
-    for name, path, loaded in loaded_fonts:
-        print(f"{name}: {'OK' if loaded else 'ERROR'} -> {path}")
-
-CONFIG_PATH = config_path("config.ini")
-
-config = ConfigParser()
+@overload
+def getFont(family: Literal["Fredoka"], weight: FREDOKA_WEIGHTS, size: int): ...
+@overload
+def getFont(family: Literal["Nunito"], weight: NUNITO_WEIGHTS, size: int): ...
 
 
-def write_config():
-    with open(CONFIG_PATH, "w") as f:
-        config.write(f)
-        f.flush()
-        os.fsync(f.fileno())
+def getFont(family: fontFamily, weight: fontWeight, size: int):
+    return (f"{family} {weight}", size)
 
 
-def restore_default_config():
-    for section, key in DEFAULT_CONFIG.items():
-        config[section] = key
+def load_font(fontPath: Path) -> bool:
+    if not fontPath.exists():
+        return False
+    gdi32 = ctypes.WinDLL("gdi32.dll")
+    result = gdi32.AddFontResourceExW(str(fontPath), 0x10, 0)
+    return result != 0
 
-    write_config()
+
+def loadFonts() -> list:
+    failed = []
+    for name in FONT_FILES:
+        if not load_font(getRelativePath(f"assets/{name}.ttf")):
+            failed.append(name)
+    return failed
 
 
-# Crea el config.ini por defecto si no existe en appdata/roaming
-try:
-    if not CONFIG_PATH.exists():
-        raise FileNotFoundError
+(print(failed) for failed in loadFonts())
 
-    config.read(CONFIG_PATH)
-except Exception:
-    restore_default_config()
-    config.read(CONFIG_PATH)
-
-HOTKEY = config.get("clicker", "key")
-INTERVAL = config.get("clicker", "seconds")
-
-clicker = Clicker(HOTKEY, float(INTERVAL))
-
-##### VENTANA PRINCIPAL -> root, indica el estado del clicker #####
+# * VENTANA PRINCIPAL : root indica el estado del clicker
 ROOT_SIZE = [270, 35]
 
-BACKGROUND = "#1E1B2E"  # fondo principal, gris violeta oscuro
-BACKGROUND_ALT = "#272338"  # variante ligeramente más clara
-FOREGROUND = "#EDE9F7"  # texto principal, lila muy claro
-FOREGROUND_MUTED = "#A9A3C2"  # texto secundario / notas
-ACCENT = "#8B5CF6"  # morado vibrante, para botones y estados activos
-ACCENT_MUTED = "#6D28D9"  # variante oscura, hover/pressed
-ACTIVE_COLOR = "#34D399"  # verde suave para el estado "ACTIVADO"
-INACTIVE_COLOR = FOREGROUND_MUTED
+## Colores
+BACKGROUND = "#23272f"
+FOREGROUND = "#f4f4f6"
+FOREGROUND_MUTED = "#b9bec8"  # color inactivo
+ACCENT = "#b30a48"
+ACCENT_MUTED = "#8f083a"  # muted o hover
+ACCENT_DARK = "#5c0526"
+ACTIVE_COLOR = "#2f6f55"
+SLATE = "#363d48"
 
 root = tk.Tk()
 root.geometry(f"{ROOT_SIZE[0]}x{ROOT_SIZE[1]}")
 root.configure(bg=BACKGROUND)
+root.iconbitmap(getRelativePath("assets/iconbitmap.ico"))
 root.minsize(*ROOT_SIZE)
 root.title(f"PytoClicker v{APP_VERSION}")
 root.resizable(True, False)
-root.attributes("-alpha", 0.8)
+root.attributes("-alpha", ALPHA)
 root.attributes("-topmost", True)
 
-### Estilos de las ventanas
+## * Estilos de las ventanas (style.configure)
 style = ttk.Style(root)
 style.theme_use("clam")
 
 style.configure(".", foreground=FOREGROUND, background=BACKGROUND)
 
 style.configure(
-    "Status.TLabel", font=get_font("Fredoka", "Bold", 14), foreground=INACTIVE_COLOR
+    "Status.TLabel", font=getFont("Fredoka", "Bold", 14), foreground=FOREGROUND_MUTED
 )
+
+# Boton para abrir la configWindow : STYLE
 style.configure(
     "Dingbats.TButton",
-    font=get_font("Fredoka", "dingbats", 14),
-    background=BACKGROUND_ALT,
+    font=getFont("Fredoka", "dingbats", 14),
+    background=ACCENT,
     foreground=FOREGROUND,
     borderwidth=0,
 )
@@ -165,39 +210,57 @@ style.map(
     foreground=[("active", FOREGROUND)],
 )
 
+# Anclar el indicador (el icono de gato) : STYLE
 style.configure(
     "Dingbats.TCheckbutton",
-    font=get_font("Fredoka", "dingbats", 18),
+    font=getFont("Fredoka", "dingbats", 18),
     background=BACKGROUND,
     foreground=FOREGROUND,
 )
 style.map(
     "Dingbats.TCheckbutton",
     background=[("active", BACKGROUND)],
-    foreground=[("selected", ACCENT), ("active", ACCENT)],
+    foreground=[("selected", ACTIVE_COLOR), ("active", ACCENT_MUTED)],
 )
 
-style.configure("Icon.TLabel", font=get_font("Fredoka", "dingbats", 20))
-style.configure("OneTitle.TLabel", font=get_font("Fredoka", "One", 20))
-style.configure("FredokaTitle.TLabel", font=get_font("Fredoka", "Medium", 20))
+# Icono del programa, titulo, descripciones, etc. : STYLE
+style.configure(
+    "Icon.TLabel", font=getFont("Fredoka", "dingbats", 64), foreground=ACCENT
+)
+style.configure("OneTitle.TLabel", font=getFont("Fredoka", "One", 20))
+style.configure("FredokaTitle.TLabel", font=getFont("Fredoka", "Medium", 20))
+style.configure("Nunito.TLabel", font=getFont("Nunito", "SemiBold", 16))
+style.configure("FreOne.TLabel", font=getFont("Fredoka", "One", 16))
+style.configure("info.TLabel", font=getFont("Fredoka", "Medium", 14))
 
-style.configure("Nunito.TLabel", font=get_font("Nunito", "SemiBold", 16))
-style.configure("FreOne.TLabel", font=get_font("Fredoka", "One", 16))
-
-style.configure("info.TLabel", font=get_font("Fredoka", "Medium", 14))
+# Tecla de activación e intervalo : STYLE
 style.configure(
     "Entry.TEntry",
-    font=get_font("Nunito", "SemiBold", 33),
-    fieldbackground=BACKGROUND_ALT,
+    font=getFont("Nunito", "SemiBold", 33),
+    fieldbackground=ACCENT_DARK,
     foreground=FOREGROUND,
     insertcolor=FOREGROUND,
     borderwidth=0,
 )
 
-# Botón con color de acento (para acciones principales, ej. "Aplicar cambios")
+# Cambiar idioma : STYLE
+style.configure(
+    "Language.TCombobox",
+    fieldbackground=ACCENT_DARK,
+    background=ACCENT_DARK,
+    foreground=FOREGROUND,
+    arrowsize=16,
+)
+style.map(
+    "Language.TCombobox",
+    fieldbackground=[("readonly", ACCENT_DARK)],
+    foreground=[("readonly", FOREGROUND)],
+)
+
+# Botón con color de acento (carmesí) : STYLE
 style.configure(
     "Accent.TButton",
-    font=get_font("Fredoka", "One", 16),
+    font=getFont("Fredoka", "One", 16),
     background=ACCENT,
     foreground="#FFFFFF",
     borderwidth=0,
@@ -208,12 +271,12 @@ style.map(
     background=[("active", ACCENT_MUTED), ("pressed", ACCENT_MUTED)],
 )
 
-# Botón secundario neutro (ej. "Restablecer valores")
+# Botón secundario neutro (gris) : STYLE
 style.configure(
     "settings.TButton",
-    font=get_font("Fredoka", "One", 16),
-    background=BACKGROUND_ALT,
-    foreground=FOREGROUND,
+    font=getFont("Fredoka", "One", 16),
+    background=SLATE,
+    foreground=FOREGROUND_MUTED,
     borderwidth=0,
     padding=6,
 )
@@ -224,29 +287,26 @@ style.map(
 )
 
 
-def toggle_titlebar():
-    is_zoomed = root.state() == "zoomed"
-
-    if anchor_enabled.get():
-        if is_zoomed:
+### Alternar y ajustar el comportamiento del titlebar de root
+def toggleTitlebar():
+    isMaximized = root.state() == "zoomed"
+    if anchorEnabled.get():
+        if isMaximized:
             root.state("normal")
+            # width x height + x + y
             new_geo = f"{root.winfo_screenwidth()}x{root.winfo_reqheight()}+0+0"
         else:
             new_geo = root.geometry()
-
         root.withdraw()
         extra_button.configure(text="m", command=root.destroy)
         root.overrideredirect(True)
         root.geometry(new_geo)
     else:
         root.withdraw()
-
-        extra_button.configure(text="8", command=lambda: settings_win.deiconify())
-
+        extra_button.configure(text="8", command=lambda: configWindow.deiconify())
         root.overrideredirect(False)
         if root.winfo_width() > root.winfo_screenwidth() / 1.1:
             root.geometry(f"{ROOT_SIZE[0]}x{ROOT_SIZE[1]}")
-
     root.update_idletasks()
     root.deiconify()
 
@@ -255,12 +315,12 @@ main_frame = ttk.Frame(root, padding=2)
 main_frame.pack(fill=tk.BOTH, expand=True)
 
 ### Avisa cuando se activa el clicker o no / alterna el estado de titlebar
-status_var = tk.StringVar(value="DESACTIVADO")
-anchor_enabled = tk.BooleanVar()
+statusVariable = tk.StringVar(value=translations["status"]["inactive"])
+anchorEnabled = tk.BooleanVar()
 
-status_label = ttk.Label(
+statusLabel = ttk.Label(
     main_frame,
-    textvariable=status_var,
+    textvariable=statusVariable,
     style="Status.TLabel",
     width=16,
     anchor="center",
@@ -270,9 +330,9 @@ status_label = ttk.Label(
 pin_button = ttk.Checkbutton(
     main_frame,
     text="e",
-    variable=anchor_enabled,
+    variable=anchorEnabled,
     style="Dingbats.TCheckbutton",
-    command=toggle_titlebar,
+    command=toggleTitlebar,
 )
 
 ### Sirve para cerrar el programa / abrir la configuracion
@@ -280,106 +340,118 @@ extra_button = ttk.Button(
     main_frame,
     text="8",
     style="Dingbats.TButton",
-    command=lambda: settings_win.deiconify(),
+    command=lambda: configWindow.deiconify(),
     width=3,
 )
 
 extra_button.pack(side=tk.LEFT)
-status_label.pack(side=tk.LEFT, expand=True, fill=tk.X)
+statusLabel.pack(side=tk.LEFT, expand=True, fill=tk.X)
 pin_button.pack(side=tk.LEFT)
 
-##### VENTANA SECUNDARIA -> configuración del autoclicker #####
-
-settings_win = tk.Toplevel(root)
-settings_win.title("Configuración de Jasiel's PytoClicker v" + APP_VERSION)
-settings_win.configure(padx=16, pady=8, bg=BACKGROUND)
-settings_win.resizable(False, False)
-settings_win.protocol("WM_DELETE_WINDOW", settings_win.withdraw)
-
-
-def handle_settings_focus(state: bool):
-    clicker.locked = state
-    clicker.force_sleep(state)
+# * VENTANA SECUNDARIA -> configuración del autoclicker
+configWindow = tk.Toplevel(root)
+configWindow.title(translations["settings"]["title"].format(version=APP_VERSION))
+configWindow.iconbitmap(getRelativePath("assets/favicon.ico"))
+configWindow.configure(padx=16, pady=8, bg=BACKGROUND)
+configWindow.resizable(False, False)
+configWindow.protocol("WM_DELETE_WINDOW", configWindow.withdraw)
 
 
-settings_win.bind("<FocusIn>", lambda *_: handle_settings_focus(True))
-settings_win.bind("<FocusOut>", lambda *_: handle_settings_focus(False))
+## Bloquear la barra de estado cada vez que se enfoca la configWindow
+def handleSettingsFocus(isFocused: bool):
+    clicker.locked = isFocused
+    clicker.force_sleep(isFocused)
 
 
-### CAMBIAR CONFIGURACIÓN PREDETERMINADA
-def restart():
+configWindow.bind("<FocusIn>", lambda *_: handleSettingsFocus(True))
+configWindow.bind("<FocusOut>", lambda *_: handleSettingsFocus(False))
+
+
+## * Funciones que cambian la configuración del programa (restablecer/aplicar)
+def restartWindow():
+    if getattr(sys, "frozen", False):
+        command = [sys.executable, *sys.argv[1:]]
+        working_directory = str(Path(sys.executable).resolve().parent)
+    else:
+        script = Path(sys.argv[0]).resolve()
+        command = [sys.executable, str(script), *sys.argv[1:]]
+        working_directory = str(script.parent)
+    try:
+        subprocess.Popen(command, cwd=working_directory, close_fds=True)
+    except OSError as error:
+        # TODO: Añadir a translations
+        messagebox.showerror(
+            "Error al reiniciar",
+            f"No se pudo iniciar una nueva instancia:\n{error}",
+        )
+        return
     root.destroy()
-    os.execv(sys.executable, [sys.executable] + sys.argv)
 
 
-def apply_changes():
-    interval = interval_var.get().strip()
-
+def applyChanges():
+    interval = interval_var.get()
     try:
         interval = float(interval)
-
         if interval <= 0:
             raise ValueError
     except ValueError:
         messagebox.showerror(
-            "Valor inválido",
-            "Asegúrate de colocar un número válido mayor que 0 (segundos)",
+            translations["validation"]["invalid_value_title"],
+            translations["validation"]["invalid_interval"],
         )
         return
-
-    config.set("clicker", "key", hotkey_var.get())
+    config.set("clicker", "key", hotkeyVar.get())
     config.set("clicker", "seconds", str(interval))
-
-    write_config()
-
+    config.set("clicker", "lang", languageVar.get())
+    writeConfig()
     messagebox.showinfo(
-        "Cambios aplicados",
-        "Los cambios se aplicaron correctamente.\n\n"
-        "Se reiniciará el programa para que entren en efecto.",
+        translations["messages"]["applied_title"],
+        translations["messages"]["applied_body"],
     )
+    root.after(100, restartWindow)
 
-    root.after(100, restart)
 
-
-def restore_default():
-    restore_default_config()
-
+def resetDefault():
+    restoreConfig()
     messagebox.showinfo(
-        "Valores restablecidos",
-        "Los valores por defecto se han restaurado correctamente.\n\n"
-        "Se reiniciará el programa para que entren en efecto.",
+        translations["messages"]["reset_title"],
+        translations["messages"]["reset_body"],
     )
+    root.after(100, restartWindow)
 
-    root.after(100, restart)
 
+## Cambiar la tecla de activación : 1
+settings_row = ttk.Frame(configWindow)
+hotkeyFrame = ttk.Frame(settings_row)
 
-### Cambiar la tecla hotkey
-hotkey_frame = ttk.Frame(settings_win)
-
-hotkey_var = tk.StringVar(value=HOTKEY)
-hotkey_entry = ttk.Entry(
-    hotkey_frame,
-    font=get_font("Nunito", "SemiBold", 14),
-    textvariable=hotkey_var,
+hotkeyVar = tk.StringVar(value=HOTKEY)
+hotkeyEntry = ttk.Entry(
+    hotkeyFrame,
+    font=getFont("Nunito", "SemiBold", 14),
+    textvariable=hotkeyVar,
     style="Entry.TEntry",
 )
 
 
-def on_hotkey_keyrelease(_):
-    if clicker.last_key:
-        hotkey_var.set(clicker.last_key)
+# Registra la tecla que soltó el usuario (menos shift)
+def onKeyRelease(_):
+    if not clicker.last_key:
+        return
+    if clicker.last_key not in ["shift", "shift_r"]:
+        hotkeyVar.set(clicker.last_key)
         clicker.last_key = None
 
 
-hotkey_entry.bind("<KeyPress>", "break")
-hotkey_entry.bind("<KeyRelease>", on_hotkey_keyrelease)
+hotkeyEntry.bind("<KeyPress>", "break")
+hotkeyEntry.bind("<KeyRelease>", onKeyRelease)
 
-### Cambiar el intervalo de clicks
-interval_frame = ttk.Frame(settings_win)
-interval_var = tk.StringVar(value=INTERVAL)
+## Cambiar el intervalo de clicks : 2
+interval_frame = ttk.Frame(settings_row)
+interval_var = tk.DoubleVar(value=INTERVAL)
 
 
-def validate_float(new_value):
+# Descarta cualquier cosa que no sea formato float (0.0)
+def validateFloat(new_value):
     if new_value == "":
         return True
     try:
@@ -391,114 +463,144 @@ def validate_float(new_value):
 
 interval_entry = ttk.Entry(
     interval_frame,
-    font=get_font("Nunito", "SemiBold", 16),
+    font=getFont("Nunito", "SemiBold", 16),
     textvariable=interval_var,
     validate="key",
-    validatecommand=(root.register(validate_float), "%P"),
+    validatecommand=(root.register(validateFloat), "%P"),
     style="Entry.TEntry",
 )
 
-### Aplicar cambios o restaurar
-actions_frame = ttk.Frame(settings_win, padding=16)
+## Cambiar idioma del programa : 3
+language_frame = ttk.Frame(configWindow)
+languageVar = tk.StringVar(value=LANG)
+
+language_entry = ttk.Combobox(
+    language_frame,
+    state="readonly",
+    textvariable=languageVar,
+    values=("spanish", "english"),
+    font=getFont("Nunito", "SemiBold", 14),
+    style="Language.TCombobox",
+)
+
+## Aplicar cambios o restaurar (botones) : 4
+actions_frame = ttk.Frame(configWindow, padding=16)
 
 reset_note = ttk.Label(
     actions_frame,
-    font=get_font("Nunito", "SemiBold", 12),
-    text="Cierre esta ventana para iniciar PytoClicker",
+    font=getFont("Nunito", "SemiBold", 12),
+    text=translations["settings"]["close_to_start"],
     foreground=FOREGROUND_MUTED,
 )
 
 apply_button = ttk.Button(
     actions_frame,
     style="Accent.TButton",
-    text="Aplicar cambios",
-    command=apply_changes,
+    text=translations["settings"]["apply"],
+    command=applyChanges,
 )
 
 reset_button = ttk.Button(
     actions_frame,
     style="settings.TButton",
-    text="Restablecer valores",
-    command=restore_default,
+    text=translations["settings"]["reset"],
+    command=resetDefault,
 )
 
-ttk.Label(settings_win, font=get_font("Fredoka", "dingbats", 32), text="8").pack()
+### Crear+Empaquetar Icono, descripción, titulo...
+ttk.Label(configWindow, text="8", style="Icon.TLabel").pack()
 
 ttk.Label(
-    settings_win, font=get_font("Fredoka", "One", 32), text="¡Bienvenido de vuelta!"
+    configWindow,
+    font=getFont("Fredoka", "One", 32),
+    text=translations["welcome"]["title"],
 ).pack()
 
 ttk.Label(
-    settings_win,
-    font=get_font("Fredoka", "Medium", 24),
-    text="PytoClicker v" + APP_VERSION,
+    configWindow,
+    font=getFont("Fredoka", "Medium", 24),
+    text=f"PytoClicker v{APP_VERSION}",
 ).pack()
 
 ttk.Label(
-    settings_win,
-    font=get_font("Nunito", "SemiBold", 16),
+    configWindow,
+    font=getFont("Nunito", "SemiBold", 16),
     foreground=FOREGROUND_MUTED,
-    text=f"""Tecla de activación actual: {HOTKEY}
-
-La tecla de activación funciona de dos formas:
-
-Pulsación corta -> activar / desactivar
-Mantener presionada (0.5 s) -> modo reposo""",
+    text=(
+        translations["welcome"]["current_hotkey"].format(hotkey=HOTKEY)
+        + "\n\n"
+        + translations["welcome"]["hotkey_instructions"]
+    ),
 ).pack(pady=16, padx=64)
 
-##### 1
-hotkey_frame.pack(pady=16, fill="x")
+### Empaquetar 1 y 2 + sus etiquetas
+settings_row.pack(pady=16, fill="x")
+settings_row.columnconfigure((0, 1), weight=1)
+hotkeyFrame.grid(row=0, column=0, sticky="ew", padx=(0, 8))
+interval_frame.grid(row=0, column=1, sticky="ew", padx=(8, 0))
 
 ttk.Label(
-    hotkey_frame,
-    font=get_font("Fredoka", "Medium", 16),
-    text=f"Cambiar tecla de activación",
+    hotkeyFrame,
+    font=getFont("Fredoka", "Medium", 16),
+    text=translations["settings"]["change_hotkey"],
 ).pack()
-hotkey_entry.pack(fill="x", padx=128)
-
-##### 2
-interval_frame.pack(pady=16, fill="x")
+hotkeyEntry.pack(fill="x", padx=16)
 
 ttk.Label(
     interval_frame,
-    font=get_font("Fredoka", "Medium", 16),
-    text=f"Intervalo de clics (segundos)",
+    font=getFont("Fredoka", "Medium", 16),
+    text=translations["settings"]["click_interval"],
 ).pack()
-interval_entry.pack(fill="x", padx=128)
+interval_entry.pack(fill="x", padx=16)
 
-##### 3
+### Empaquetar 3 + sus etiquetas
+language_frame.pack(pady=16, fill="x")
+
+ttk.Label(
+    language_frame,
+    font=getFont("Fredoka", "Medium", 16),
+    text=translations["settings"]["language"],
+).pack()
+language_entry.pack(fill="x", padx=128)
+
+### Empaquetar 4
 actions_frame.pack(fill="both", expand=True)
 
 reset_note.pack(pady=8)
 apply_button.pack(side="left", expand=True)
 reset_button.pack(side="left", expand=True)
 
+# * Funciones que actualizan la barra de estado (root)
+statusList = [
+    translations["status"]["inactive"],
+    translations["status"]["active"],
+    translations["status"]["sleep"],
+]
 
-##### -> THREADS + NOTIFIER + LOOP PRINCIPAL #####
-def update_label():
+
+def changeStatus(statusIndex, labelEnabled, statusColor):
+    """Cambia el estado del clicker en la ventana principal.
+    Args:
+        statusIndex (int): 0 = DESACTIVADO, 1 = ACTIVADO, 2 = EN REPOSO
+        labelEnabled (bool): True = habilitado, False = deshabilitado
+        statusColor: Colores del texto del estado
+    """
+    statusVariable.set(statusList[statusIndex])
+    statusLabel.configure(state="normal" if labelEnabled else "disabled")
+    style.configure("Status.TLabel", foreground=statusColor)
+
+
+def updateLabel():
     if clicker.sleep_mode:
-        status = "EN REPOSO"
-        label_state = "disabled"
-        status_color = INACTIVE_COLOR
+        changeStatus(2, False, FOREGROUND_MUTED)
     else:
-        label_state = "normal"
-
-        if clicker.active:
-            status = "ACTIVADO"
-            status_color = ACTIVE_COLOR
-        else:
-            status = "DESACTIVADO"
-            status_color = INACTIVE_COLOR
-
-    status_var.set(status)
-    status_label.configure(state=label_state)
-    style.configure("Status.TLabel", foreground=status_color)
+        statusIndex = 1 if clicker.active else 0
+        statusColor = ACTIVE_COLOR if clicker.active else FOREGROUND_MUTED
+        changeStatus(statusIndex, True, statusColor)
 
 
-clicker.set_notifier(lambda: root.after(0, update_label))
-
-threading.Thread(target=clicker.clickloop, daemon=True).start()
-
-Listener(on_press=clicker.handle_pressing, on_release=clicker.handle_release).start()
-
+# * Main loop setup : set notifier -> start thread(clickloop) -> start keyboard listener -> start ctk loop
+clicker.set_notifier(lambda: root.after(0, updateLabel))
+threading.Thread(target=clicker.clickLoop, daemon=True).start()
+Listener(on_press=clicker.onPress, on_release=clicker.onRelease).start()
 root.mainloop()

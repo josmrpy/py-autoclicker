@@ -1,0 +1,31 @@
+{
+    "status": {
+        "inactive": "DESACTIVADO",
+        "active": "ACTIVADO",
+        "sleep": "EN REPOSO"
+    },
+    "settings": {
+        "title": "Configuración de PytoClicker v{version}",
+        "close_to_start": "Cierre esta ventana para iniciar PytoClicker",
+        "apply": "Aplicar cambios",
+        "reset": "Restablecer valores",
+        "change_hotkey": "Cambiar tecla de activación",
+        "click_interval": "Intervalo de clics (segundos)",
+        "language": "Cambiar idioma"
+    },
+    "welcome": {
+        "title": "¡Bienvenido de vuelta!",
+        "current_hotkey": "Tecla de activación actual: {hotkey}",
+        "hotkey_instructions": "La tecla de activación funciona de dos formas:\n\nPulsación corta ➜ activar / desactivar\nMantener presionada (0.5 s) ➜ modo reposo"
+    },
+    "validation": {
+        "invalid_value_title": "Valor inválido",
+        "invalid_interval": "Asegúrate de colocar un número válido mayor que 0 (segundos)"
+    },
+    "messages": {
+        "applied_title": "Cambios aplicados",
+        "applied_body": "Los cambios se aplicaron correctamente.\n\nSe reiniciará el programa para que entren en efecto.",
+        "reset_title": "Valores restablecidos",
+        "reset_body": "Los valores por defecto se han restaurado correctamente.\n\nSe reiniciará el programa para que entren en efecto."
+    }
+}
