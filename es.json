@@ -16,7 +16,7 @@
     "welcome": {
         "title": "¡Bienvenido de vuelta!",
         "current_hotkey": "Tecla de activación actual: {hotkey}",
-        "hotkey_instructions": "La tecla de activación funciona de dos formas:\n\nPulsación corta ➜ activar / desactivar\nMantener presionada (0.5 s) ➜ modo reposo"
+        "hotkey_instructions": "La tecla de activación funciona de dos formas:\n\nPulsación corta = activar / desactivar\nMantener presionada (0.5 s) = modo reposo"
     },
     "validation": {
         "invalid_value_title": "Valor inválido",

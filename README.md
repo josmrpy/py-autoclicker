@@ -38,10 +38,19 @@ Create and activate a virtual environment, install the dependency, and start the
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-python PytoClicker.py
+python main.py
 ```
 
 The settings window opens with the compact toolbar. Close the settings window to begin using the toolbar. On first run, PytoClicker creates `config.ini` beside the application script if it does not already exist.
+
+## Build an executable
+
+To create a packaged Windows executable with PyInstaller, run:
+
+```powershell
+pyi-makespec --onedir --windowed --name "PytoClicker" --icon "assets/iconbitmap.ico" --add-data "assets;assets" --add-data "es.json;." --add-data "en.json;." main.py
+pyinstaller --noconfirm PytoClicker.spec
+```
 
 ## Use and configure
 
@@ -67,12 +76,12 @@ alpha = 0.8
 
 ## Project files
 
-- `PytoClicker.py` — desktop interface, configuration, and application startup
+- `main.py` — desktop interface, configuration, and application startup
 - `autoclicker.py` — keyboard handling and mouse-click loop
 - `en.json`, `es.json` — interface translations
 - `assets/` — fonts and application icon
 - `requirements.txt` — Python dependencies
-- `main.spec` — PyInstaller packaging configuration
+- `PytoClicker.spec` — PyInstaller packaging configuration
 
 ## Get help
 

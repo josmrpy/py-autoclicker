@@ -16,7 +16,7 @@
     "welcome": {
         "title": "Welcome back!",
         "current_hotkey": "Current activation key: {hotkey}",
-        "hotkey_instructions": "The activation key works in two ways:\n\nShort press ➜ toggle on / off\nHold (0.5 s) ➜ sleep mode"
+        "hotkey_instructions": "The activation key works in two ways:\n\nShort press = toggle on / off\nHold (0.5 s) = sleep mode"
     },
     "validation": {
         "invalid_value_title": "Invalid value",
