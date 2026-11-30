@@ -1,9 +1,8 @@
-# PytoClicker
+# PytoClicker <img src="https://raw.githubusercontent.com/josmrpy/py-autoclicker/master/assets/iconbitmap.ico" alt="PytoClicker Icon" width="32" height="32" />
 
 ![Windows](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows&logoColor=white)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
-![Version](https://img.shields.io/badge/version-3.0-blue)
-![Status](https://img.shields.io/badge/status-active-green)
+[![Latest Release](https://img.shields.io/badge/latest%20release-v3.0-blue)](https://github.com/josmrpy/py-autoclicker/releases/tag/v3.0)
 
 PytoClicker is a lightweight Windows desktop autoclicker with a small, configurable floating interface. It repeatedly clicks the left mouse button while enabled and lets you control it with a keyboard key.
 
@@ -28,8 +27,8 @@ This repository is primarily intended to showcase my work and development proces
 Clone the repository and open a terminal in the project directory:
 
 ```powershell
-git clone https://github.com/josmrpy/PyAutoClicker.git
-cd PyAutoClicker
+git clone https://github.com/josmrpy/py-autoclicker.git
+cd py-autoclicker
 ```
 
 Create and activate a virtual environment, install the dependency, and start the app:
@@ -85,7 +84,7 @@ alpha = 0.8
 
 ## Get help
 
-For questions or to report a problem, [open an issue](https://github.com/josmrpy/PyAutoClicker/issues). Please include your Windows version, Python version, and steps to reproduce the issue.
+For questions or to report a problem, [open an issue](https://github.com/josmrpy/py-autoclicker/issues). Please include your Windows version, Python version, and steps to reproduce the issue.
 
 ## Contributions
 
