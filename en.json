@@ -9,14 +9,13 @@
         "close_to_start": "Close this window to start PytoClicker",
         "apply": "Apply changes",
         "reset": "Restore defaults",
-        "change_hotkey": "Change activation key",
-        "click_interval": "Click interval (seconds)",
+        "change_hotkey": "Activation key",
+        "click_interval": "Click interval (s)",
         "language": "Change language"
     },
     "welcome": {
         "title": "Welcome back!",
-        "current_hotkey": "Current activation key: {hotkey}",
-        "hotkey_instructions": "The activation key works in two ways:\n\nShort press = toggle on / off\nHold (0.5 s) = sleep mode"
+        "footer": "Current key '{hotkey}': press to toggle; hold for 0.5 s for sleep mode."
     },
     "validation": {
         "invalid_value_title": "Invalid value",

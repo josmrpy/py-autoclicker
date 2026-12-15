@@ -29,7 +29,7 @@ from tkinter import ttk, messagebox
 
 from autoclicker import Clicker, stringToKey
 
-APP_VERSION = "3.0"
+APP_VERSION = "3.0.1"
 
 DEFAULT_CONFIG = {
     "clicker": {"key": "e", "seconds": "0.005", "lang": "spanish", "alpha": "0.8"}
@@ -156,7 +156,7 @@ def load_font(fontPath: Path) -> bool:
 def loadFonts() -> list:
     failed = []
     for name in FONT_FILES:
-        if not load_font(getRelativePath(f"assets/{name}.ttf")):
+        if not load_font(getRelativePath(f"assets/fonts/{name}.ttf")):
             failed.append(name)
     return failed
 
@@ -167,14 +167,14 @@ def loadFonts() -> list:
 ROOT_SIZE = [270, 35]
 
 ## Colores
-BACKGROUND = "#23272f"
+BACKGROUND = "#14181e"
 FOREGROUND = "#f4f4f6"
 FOREGROUND_MUTED = "#b9bec8"  # color inactivo
 ACCENT = "#b30a48"
 ACCENT_MUTED = "#8f083a"  # muted o hover
 ACCENT_DARK = "#5c0526"
-ACTIVE_COLOR = "#2f6f55"
-SLATE = "#363d48"
+ACTIVE_COLOR = "#236b73"
+SLATE = "#515a64"
 
 root = tk.Tk()
 root.geometry(f"{ROOT_SIZE[0]}x{ROOT_SIZE[1]}")
@@ -225,7 +225,7 @@ style.map(
 
 # Icono del programa, titulo, descripciones, etc. : STYLE
 style.configure(
-    "Icon.TLabel", font=getFont("Fredoka", "dingbats", 64), foreground=ACCENT
+    "Icon.TLabel", font=getFont("Fredoka", "dingbats", 48), foreground=ACCENT
 )
 style.configure("OneTitle.TLabel", font=getFont("Fredoka", "One", 20))
 style.configure("FredokaTitle.TLabel", font=getFont("Fredoka", "Medium", 20))
@@ -250,6 +250,7 @@ style.configure(
     background=ACCENT_DARK,
     foreground=FOREGROUND,
     arrowsize=16,
+    arrowcolor=FOREGROUND,
 )
 style.map(
     "Language.TCombobox",
@@ -260,11 +261,11 @@ style.map(
 # Botón con color de acento (carmesí) : STYLE
 style.configure(
     "Accent.TButton",
-    font=getFont("Fredoka", "One", 16),
+    font=getFont("Fredoka", "One", 14),
     background=ACCENT,
     foreground="#FFFFFF",
     borderwidth=0,
-    padding=6,
+    padding=4,
 )
 style.map(
     "Accent.TButton",
@@ -274,11 +275,11 @@ style.map(
 # Botón secundario neutro (gris) : STYLE
 style.configure(
     "settings.TButton",
-    font=getFont("Fredoka", "One", 16),
+    font=getFont("Fredoka", "One", 14),
     background=SLATE,
     foreground=FOREGROUND_MUTED,
     borderwidth=0,
-    padding=6,
+    padding=4,
 )
 style.map(
     "settings.TButton",
@@ -352,7 +353,7 @@ pin_button.pack(side=tk.LEFT)
 configWindow = tk.Toplevel(root)
 configWindow.title(translations["settings"]["title"].format(version=APP_VERSION))
 configWindow.iconbitmap(getRelativePath("assets/favicon.ico"))
-configWindow.configure(padx=16, pady=8, bg=BACKGROUND)
+configWindow.configure(padx=12, pady=6, bg=BACKGROUND)
 configWindow.resizable(False, False)
 configWindow.protocol("WM_DELETE_WINDOW", configWindow.withdraw)
 
@@ -430,6 +431,7 @@ hotkeyEntry = ttk.Entry(
     font=getFont("Nunito", "SemiBold", 14),
     textvariable=hotkeyVar,
     style="Entry.TEntry",
+    width=14,
 )
 
 
@@ -468,6 +470,7 @@ interval_entry = ttk.Entry(
     validate="key",
     validatecommand=(root.register(validateFloat), "%P"),
     style="Entry.TEntry",
+    width=14,
 )
 
 ## Cambiar idioma del programa : 3
@@ -481,14 +484,15 @@ language_entry = ttk.Combobox(
     values=("spanish", "english"),
     font=getFont("Nunito", "SemiBold", 14),
     style="Language.TCombobox",
+    width=16,
 )
 
 ## Aplicar cambios o restaurar (botones) : 4
-actions_frame = ttk.Frame(configWindow, padding=16)
+actions_frame = ttk.Frame(configWindow, padding=8)
 
 reset_note = ttk.Label(
     actions_frame,
-    font=getFont("Nunito", "SemiBold", 12),
+    font=getFont("Nunito", "SemiBold", 11),
     text=translations["settings"]["close_to_start"],
     foreground=FOREGROUND_MUTED,
 )
@@ -512,63 +516,69 @@ ttk.Label(configWindow, text="8", style="Icon.TLabel").pack()
 
 ttk.Label(
     configWindow,
-    font=getFont("Fredoka", "One", 32),
+    font=getFont("Fredoka", "One", 26),
     text=translations["welcome"]["title"],
 ).pack()
 
 ttk.Label(
     configWindow,
-    font=getFont("Fredoka", "Medium", 24),
+    font=getFont("Fredoka", "Medium", 19),
     text=f"PytoClicker v{APP_VERSION}",
 ).pack()
 
-ttk.Label(
-    configWindow,
-    font=getFont("Nunito", "SemiBold", 16),
-    foreground=FOREGROUND_MUTED,
-    text=(
-        translations["welcome"]["current_hotkey"].format(hotkey=HOTKEY)
-        + "\n\n"
-        + translations["welcome"]["hotkey_instructions"]
-    ),
-).pack(pady=16, padx=64)
-
 ### Empaquetar 1 y 2 + sus etiquetas
-settings_row.pack(pady=16, fill="x")
+settings_row.pack(pady=8, fill="x")
 settings_row.columnconfigure((0, 1), weight=1)
 hotkeyFrame.grid(row=0, column=0, sticky="ew", padx=(0, 8))
 interval_frame.grid(row=0, column=1, sticky="ew", padx=(8, 0))
 
 ttk.Label(
     hotkeyFrame,
-    font=getFont("Fredoka", "Medium", 16),
+    font=getFont("Fredoka", "Medium", 14),
     text=translations["settings"]["change_hotkey"],
 ).pack()
-hotkeyEntry.pack(fill="x", padx=16)
+hotkeyEntry.pack(padx=16)
 
 ttk.Label(
     interval_frame,
-    font=getFont("Fredoka", "Medium", 16),
+    font=getFont("Fredoka", "Medium", 14),
     text=translations["settings"]["click_interval"],
 ).pack()
-interval_entry.pack(fill="x", padx=16)
+interval_entry.pack(padx=16)
 
 ### Empaquetar 3 + sus etiquetas
-language_frame.pack(pady=16, fill="x")
+language_frame.pack(pady=8, fill="x")
 
 ttk.Label(
     language_frame,
-    font=getFont("Fredoka", "Medium", 16),
+    font=getFont("Fredoka", "Medium", 14),
     text=translations["settings"]["language"],
 ).pack()
-language_entry.pack(fill="x", padx=128)
+language_entry.pack()
 
 ### Empaquetar 4
 actions_frame.pack(fill="both", expand=True)
 
-reset_note.pack(pady=8)
+reset_note.pack(pady=4)
 apply_button.pack(side="left", expand=True)
 reset_button.pack(side="left", expand=True)
+
+footer_frame = ttk.Frame(configWindow)
+footer_frame.pack(pady=(6, 8), padx=8)
+
+ttk.Label(
+    footer_frame,
+    font=getFont("Fredoka", "One", 12),
+    foreground=ACCENT,
+    text="?",
+).pack(side="left", padx=(0, 4))
+
+ttk.Label(
+    footer_frame,
+    font=getFont("Nunito", "SemiBold", 10),
+    foreground=FOREGROUND_MUTED,
+    text=translations["welcome"]["footer"].format(hotkey=HOTKEY),
+).pack(side="left", padx=(4, 0))
 
 # * Funciones que actualizan la barra de estado (root)
 statusList = [
