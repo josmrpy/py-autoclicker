@@ -44,12 +44,16 @@ The settings window opens with the compact toolbar. Close the settings window to
 
 ## Build an executable
 
-To create a packaged Windows executable with PyInstaller, run:
+PytoClicker is packaged with [Nuitka](https://nuitka.net/), which compiles the Python code to C. Building requires a C compiler: Visual Studio 2022 or later (with the C++ tools) is recommended. Nuitka can download MinGW64 for you, but it does not work with Python 3.13 or later.
+
+With the virtual environment active, install Nuitka and build:
 
 ```powershell
-pyi-makespec --onedir --windowed --name "PytoClicker" --icon "assets/iconbitmap.ico" --add-data "assets;assets" --add-data "es.json;." --add-data "en.json;." main.py
-pyinstaller --noconfirm PytoClicker.spec
+python -m pip install nuitka
+python -m nuitka --mode=standalone --enable-plugin=tk-inter --windows-console-mode=disable --windows-icon-from-ico=assets/iconbitmap.ico --include-data-dir=assets=assets --include-data-files=es.json=es.json --include-data-files=en.json=en.json --output-dir=build --output-filename=PytoClicker.exe --company-name=josmr.py --product-name=PytoClicker --file-version=3.0.2 --product-version=3.0.2 main.py
 ```
+
+The application is created in `build\main.dist`. To distribute it, share the whole folder, not only `PytoClicker.exe`.
 
 ## Use and configure
 
@@ -80,7 +84,6 @@ alpha = 0.8
 - `en.json`, `es.json` — interface translations
 - `assets/` — fonts and application icon
 - `requirements.txt` — Python dependencies
-- `PytoClicker.spec` — PyInstaller packaging configuration
 
 ## Get help
 

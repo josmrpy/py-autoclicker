@@ -29,7 +29,7 @@ from tkinter import ttk, messagebox
 
 from autoclicker import Clicker, stringToKey
 
-APP_VERSION = "3.0.1"
+APP_VERSION = "3.0.2"
 
 DEFAULT_CONFIG = {
     "clicker": {"key": "e", "seconds": "0.005", "lang": "spanish", "alpha": "0.8"}
@@ -43,7 +43,7 @@ LANGUAGE_FILES = {
 
 # * FUNCIONES AUXILIARES : para cargar cosas
 def getRelativePath(relativePath: str):
-    # _internal/ en --onedir
+    # Junto al script, o en la carpeta .dist al compilar con Nuitka (standalone)
     return Path(__file__).parent / relativePath
 
 
@@ -370,9 +370,11 @@ configWindow.bind("<FocusOut>", lambda *_: handleSettingsFocus(False))
 
 ## * Funciones que cambian la configuración del programa (restablecer/aplicar)
 def restartWindow():
-    if getattr(sys, "frozen", False):
-        command = [sys.executable, *sys.argv[1:]]
-        working_directory = str(Path(sys.executable).resolve().parent)
+    # Nuitka define __compiled__ en los módulos compilados
+    if "__compiled__" in globals():
+        executable = Path(sys.argv[0]).resolve()
+        command = [str(executable), *sys.argv[1:]]
+        working_directory = str(executable.parent)
     else:
         script = Path(sys.argv[0]).resolve()
         command = [sys.executable, str(script), *sys.argv[1:]]
